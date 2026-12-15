@@ -1,0 +1,14 @@
+{
+    "dotnet.defaultSolution": "DTPlayer.sln",
+    "files.exclude": {
+        "**/*.meta": true,
+        "unity/Library": true,
+        "unity/Temp": true,
+        "unity/Logs": true,
+        "unity/.utmp": true
+    },
+    // 작업(tasks.json)에서 쓰는 경로: Unity 버전을 바꾸면 여기만 고침
+    "dtplayer.unityEditor": "C:\\Program Files\\Unity\\Hub\\Editor\\6000.7.0f1\\Editor\\Unity.exe",
+    // 변환할 HTML 트윈 (작업 "convert: HTML → 씬", 저장소 루트 기준)
+    "dtplayer.sourceHtml": "doc/ATI_AXCS_통합트윈_3D_공유용.html"
+}

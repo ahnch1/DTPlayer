@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    HTML 트윈 → .dtscene.json 변환기 (명령줄). HTML 을 headless Edge/Chrome 에서 실제로 실행하고 (CDP),
+    three.js 장면 그래프를 Js/exporter.js 로 뽑아 Unity 좌표로 바꿔 씀. 예:
+      (저장소 루트에서) dotnet run (프로젝트 src/DTPlayer.Converter) 인자: convert "doc/ATI_AXCS_통합트윈_3D_공유용.html"
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <AssemblyName>dtconvert</AssemblyName>
+    <RootNamespace>DTPlayer.Converter</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Js\*.js" LogicalName="DTPlayer.Converter.Js.%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="DTPlayer.Core.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\DTPlayer.Core\DTPlayer.Core.csproj" />
+  </ItemGroup>
+</Project>

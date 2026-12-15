@@ -1,0 +1,4 @@
+<!-- IL2CPP 코드 줄이기에서 Core 를 지키기: 씬 모델은 Newtonsoft 가 리플렉션으로 채움 (속성 setter 가 지워지면 빈 값) -->
+<linker>
+  <assembly fullname="DTPlayer.Core" preserve="all" />
+</linker>

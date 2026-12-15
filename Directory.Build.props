@@ -1,0 +1,34 @@
+<Project>
+  <!-- 솔루션 공통 설정: 모든 프로젝트에 자동 적용 (unity/ 는 unity/Directory.Build.props 에서 멈춤) -->
+  <PropertyGroup>
+    <DtRoot>$(MSBuildThisFileDirectory)</DtRoot>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <!-- 프로그램 버전: 여기 한 곳만 고치면 Core DLL 버전 · 앱 표시 버전(AppInfo) · 변환기 버전이 바뀜 (Unity Player Settings 의 버전은 따로) -->
+    <Version>0.1</Version>
+    <AssemblyVersion>0.1.0.0</AssemblyVersion>
+    <FileVersion>0.1.0.0</FileVersion>
+    <InformationalVersion>0.1</InformationalVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <Product>DTPlayer</Product>
+    <!-- NuGet 버전은 여기 한 곳에서만 관리 -->
+    <!-- Core 의 JSON: Unity 의 com.unity.nuget.newtonsoft-json(3.2.2 = 13.0.x, 어셈블리 13.0.0.0) 과 맞춤. DLL 은 Unity 패키지 것을 씀 -->
+    <NewtonsoftJsonVersion>13.0.3</NewtonsoftJsonVersion>
+    <TestSdkVersion>17.11.1</TestSdkVersion>
+    <XunitVersion>2.9.2</XunitVersion>
+    <XunitRunnerVersion>2.8.2</XunitRunnerVersion>
+  </PropertyGroup>
+  <!--
+    빌드 구성: Debug · Release · Build (dotnet build -c Build)
+      Build = Release처럼 최적화, 출력은 bin\Build\ 에 따로
+  -->
+  <PropertyGroup>
+    <Configurations>Debug;Release;Build</Configurations>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)' == 'Build'">
+    <Optimize>true</Optimize>
+    <DebugType>portable</DebugType>
+    <DefineConstants>$(DefineConstants);RELEASE;BUILD</DefineConstants>
+  </PropertyGroup>
+</Project>

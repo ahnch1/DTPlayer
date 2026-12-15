@@ -1,0 +1,6 @@
+<Project>
+  <!--
+    Unity 가 만드는 csproj (Assembly-CSharp 등) 에 솔루션 루트의 Directory.Build.props 가 섞이지 않게 여기서 멈춤.
+    (Nullable · LangVersion latest · 빌드 구성 Build 등은 Core 용 설정이라 Unity 컴파일러(C# 9)와 맞지 않음)
+  -->
+</Project>

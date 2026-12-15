@@ -1,0 +1,51 @@
+{
+    "version": "2.0.0",
+    // Unity 빌드 작업은 batchmode: Unity 편집기에서 이 프로젝트가 열려 있으면 실패함 (편집기에서는 메뉴 DTPlayer › Build)
+    "tasks": [
+        {
+            "label": "build: Core → Unity",
+            "type": "process",
+            "command": "dotnet",
+            "args": ["build", "${workspaceFolder}/DTPlayer.sln", "-c", "Debug", "/property:GenerateFullPaths=true", "/consoleloggerparameters:NoSummary"],
+            "group": { "kind": "build", "isDefault": true },
+            "problemMatcher": "$msCompile"
+        },
+        {
+            "label": "test",
+            "type": "process",
+            "command": "dotnet",
+            "args": ["test", "${workspaceFolder}/tests/DTPlayer.Core.Tests"],
+            "group": "test",
+            "problemMatcher": "$msCompile"
+        },
+        {
+            // HTML 트윈 → unity/Assets/StreamingAssets/Scenes/<이름>.dtscene.json (headless Edge)
+            "label": "convert: HTML → 씬",
+            "type": "process",
+            "command": "dotnet",
+            "args": ["run", "--project", "${workspaceFolder}/src/DTPlayer.Converter", "--", "convert", "${config:dtplayer.sourceHtml}"],
+            "problemMatcher": []
+        },
+        {
+            "label": "unity: setup materials",
+            "type": "process",
+            "command": "${config:dtplayer.unityEditor}",
+            "args": ["-batchmode", "-quit", "-nographics", "-projectPath", "${workspaceFolder}/unity",
+                     "-executeMethod", "DTPlayer.App.EditorTools.MaterialSetup.CreateAll",
+                     "-logFile", "${workspaceFolder}/unity/Logs/setup.log"],
+            "dependsOn": "build: Core → Unity",
+            "problemMatcher": []
+        },
+        {
+            "label": "unity: build windows",
+            "type": "process",
+            "command": "${config:dtplayer.unityEditor}",
+            "args": ["-batchmode", "-quit", "-nographics", "-projectPath", "${workspaceFolder}/unity",
+                     "-executeMethod", "DTPlayer.App.EditorTools.BuildMenu.BuildWindows",
+                     "-logFile", "${workspaceFolder}/unity/Logs/build-windows.log"],
+            "dependsOn": "build: Core → Unity",
+            "group": "build",
+            "problemMatcher": []
+        }
+    ]
+}
