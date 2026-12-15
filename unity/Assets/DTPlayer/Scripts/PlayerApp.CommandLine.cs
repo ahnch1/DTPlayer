@@ -13,6 +13,7 @@ namespace DTPlayer.App
     /// 명령줄 (확인 · 자동 테스트용):
     ///   -dtScene 파일.dtscene.json, -dtTab 키|번호 (u1 · sa · asm … 또는 0부터), -dtView HTML시점 (iso · front · rear · side · top · deck · gantry · portL · portR · amr · store),
     ///   -dtPreset iso|front|back|left|right|top|bottom (공통 시점), -dtOrtho, -dtLabels ess|size|other|all, -dtCode (코드명), -dtCut (절개),
+    ///   -dtStep 공정번호(0부터) · -dtProgress 0~1 (그 공정의 진행률) · -dtSpeed 배속 · -dtPlay (재생 시작),
     ///   -dtClick x,y (그 화면 좌표 클릭, 아래가 0), -dtCapture 파일.png (UI 없는 스크린샷), -dtShot 파일.png (UI 포함 스크린샷 찍고 종료)
     /// </summary>
     public sealed partial class PlayerApp
@@ -51,6 +52,14 @@ namespace DTPlayer.App
             }
             if (Flag("-dtCode")) labels.Code = true;
             if (Flag("-dtCut")) hud.Cut = true;
+            if (player != null && player.HasClips)
+            {
+                var step = Arg("-dtStep") is { } st && int.TryParse(st, out var si) ? si : player.Step;
+                var prog = Arg("-dtProgress") is { } pr && float.TryParse(pr, NumberStyles.Float, CultureInfo.InvariantCulture, out var pv) ? pv : 0f;
+                player.Seek(step, prog * player.StepDurationOf(step));
+                if (Arg("-dtSpeed") is { } sp && float.TryParse(sp, NumberStyles.Float, CultureInfo.InvariantCulture, out var spd)) player.Speed = spd;
+                if (Flag("-dtPlay")) player.Playing = true;
+            }
             rig.SnapToGoal();
             var click = Arg("-dtClick");
             var capture = Arg("-dtCapture");

@@ -38,6 +38,7 @@ public sealed class RawTab
     public List<RawLabel> Labels { get; set; } = new();
     public List<RawStep> Steps { get; set; } = new();
     public int Root { get; set; }
+    public RawAnim? Anim { get; set; }
 }
 
 public sealed class RawLabel
@@ -131,4 +132,25 @@ public sealed class RawTexture
     public int W { get; set; }
     public int H { get; set; }
     public bool FlipY { get; set; } = true;
+}
+
+/// <summary>공정 표본 (exporter.js animate)</summary>
+public sealed class RawAnim
+{
+    public double Rate { get; set; }
+    public int Samples { get; set; }
+    public List<RawClip> Clips { get; set; } = new();
+}
+
+public sealed class RawClip
+{
+    public double Dur { get; set; }
+    public List<RawFrame> Frames { get; set; } = new();
+}
+
+/// <summary>표본 하나: 시각(초) + 바뀐 노드들 [노드, px, py, pz, qx, qy, qz, qw, sx, sy, sz, 보임, [재질…] 또는 null]</summary>
+public sealed class RawFrame
+{
+    public double T { get; set; }
+    public List<JsonElement[]> C { get; set; } = new();
 }

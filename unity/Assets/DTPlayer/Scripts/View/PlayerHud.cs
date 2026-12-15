@@ -9,7 +9,7 @@ namespace DTPlayer.App.View
 {
     /// <summary>
     /// 화면 버튼 (임시 IMGUI, LEGOBuilder ViewerHud 이식): 위 = 탭 · 시점(공통 프리셋 + HTML 시점) · 전체 보기 · 원근/직교,
-    /// 오른쪽 = 라벨 · 코드명 · 절개 · 공정 목록 (설명만), 왼쪽 아래 = 클릭한 부품 정보, 맨 아래 = 상태 줄.
+    /// 오른쪽 = 라벨 · 코드명 · 절개 · 공정 목록 (누르면 그 공정으로, 재생은 PlaybackBar), 왼쪽 아래 = 클릭한 부품 정보, 맨 아래 = 상태 줄.
     /// </summary>
     public sealed class PlayerHud : MonoBehaviour
     {
@@ -37,6 +37,15 @@ namespace DTPlayer.App.View
         Vector2 stepScroll;
         int step = -1;
         bool cut, panelOpen = true;
+
+        /// <summary>공정 재생기 (있으면 목록에서 지금 공정 표시 · 누르면 이동)</summary>
+        public Render.StepPlayer? Player { get; set; }
+
+        /// <summary>다른 씬 파일을 열었을 때</summary>
+        public DtScene Scene { get => scene; set { scene = value; ResetForTab(); } }
+
+        /// <summary>열기 버튼 (없으면 숨김)</summary>
+        public Action? OpenRequested { get; set; }
 
         /// <summary>클릭한 부품 정보 (없으면 숨김)</summary>
         public DtInfo? Picked { get; set; }
@@ -94,6 +103,7 @@ namespace DTPlayer.App.View
                 if (Button(new Rect(x, y, w, h), scene.Tabs[i].Name, i == tab) && i != tab) selectTab(i);
                 x += w + gap;
             }
+            if (OpenRequested != null && Button(new Rect(x + gap * 3, y, 84f, h), "열기 (O)")) OpenRequested();
             // 2줄: 공통 시점 + 전체 보기 + 원근/직교
             x = x0; y += h + gap;
             foreach (var preset in Presets)
@@ -147,7 +157,8 @@ namespace DTPlayer.App.View
             var c = Toggle(new Rect(x, y, inner, h), cut, "인큐베이터 내부 (절개)");
             if (c != cut) Cut = c;
             y += h + 8f;
-            GUI.Label(new Rect(x, y, inner, 22f), $"공정 {t.Steps.Count}단계 (움직임은 다음 단계)", small);
+            var playable = Player != null && Player.HasClips;
+            GUI.Label(new Rect(x, y, inner, 22f), $"공정 {t.Steps.Count}단계{(playable ? " · 누르면 그 공정으로" : t.Steps.Count > 0 ? " (움직임 없음)" : "")}", small);
             y += 24f;
             if (t.Steps.Count == 0) return;
             var listH = Mathf.Max(80f, panelHeight - (y - 8f) - 150f);
@@ -158,11 +169,16 @@ namespace DTPlayer.App.View
             {
                 var s = t.Steps[i];
                 var text = $"{s.No}. {s.Name}";
-                if (GUI.Button(new Rect(0f, i * (h + 2f), content.width, h), text, i == step ? stepSelected! : stepButton!)) step = i == step ? -1 : i;
+                var on = playable ? i == Player!.Step : i == step;
+                if (GUI.Button(new Rect(0f, i * (h + 2f), content.width, h), text, on ? stepSelected! : stepButton!))
+                {
+                    step = i;
+                    if (playable) Player!.Seek(i, 0f);
+                }
             }
             GUI.EndScrollView();
             y += listH + 6f;
-            if (step >= 0 && step < t.Steps.Count)
+            if (!playable && step >= 0 && step < t.Steps.Count)   // 재생기가 있으면 설명은 재생 막대에
             {
                 var s = t.Steps[step];
                 var desc = $"{s.Name}\n{s.What}{(s.Where.Length > 0 ? " — " + s.Where : "")}{(s.Duration > 0 ? $"\n원본 재생 {s.Duration:F1}초" : "")}";

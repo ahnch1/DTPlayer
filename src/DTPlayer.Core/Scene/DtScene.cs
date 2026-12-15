@@ -11,7 +11,7 @@ namespace DTPlayer.Core.Scene;
 public sealed class DtScene
 {
     public const string FormatName = "dtplayer-scene";
-    public const int CurrentVersion = 1;
+    public const int CurrentVersion = 2;   // 2: 탭별 공정 클립 (Clips)
 
     public string Format { get; set; } = FormatName;
     public int Version { get; set; } = CurrentVersion;
@@ -50,6 +50,41 @@ public sealed class DtTab
     public Dictionary<string, DtView> Views { get; set; } = new();
     public List<DtLabel> Labels { get; set; } = new();
     public List<DtStep> Steps { get; set; } = new();
+    /// <summary>공정마다 클립 하나 (Steps 와 같은 순서). 비었으면 움직임 없음</summary>
+    public List<DtClip> Clips { get; set; } = new();
+}
+
+/// <summary>
+/// 공정 하나의 움직임: 노드별 트랙. 이 탭에서 한 번이라도 움직이는 노드는 모든 클립에 트랙이 있고 첫 키가 t = 0
+/// (어느 공정으로 건너뛰어도 바로 그 상태가 됨).
+/// </summary>
+public sealed class DtClip
+{
+    /// <summary>길이 (초, 속도 1×)</summary>
+    public float Duration { get; set; }
+    public List<DtTrack> Tracks { get; set; } = new();
+}
+
+/// <summary>
+/// 노드 하나의 키프레임 (Unity 좌표, 클립 시작 기준 초). 위치 · 크기 = 직선 보간, 회전 = 구면 보간, 보임 · 재질 = 다음 키까지 유지.
+/// 채널은 이 탭에서 바뀌는 것만 있음.
+/// </summary>
+public sealed class DtTrack
+{
+    public int Node { get; set; }
+    public float[]? PositionTimes { get; set; }
+    /// <summary>키마다 xyz</summary>
+    public float[]? Positions { get; set; }
+    public float[]? RotationTimes { get; set; }
+    /// <summary>키마다 xyzw</summary>
+    public float[]? Rotations { get; set; }
+    public float[]? ScaleTimes { get; set; }
+    public float[]? Scales { get; set; }
+    public float[]? VisibleTimes { get; set; }
+    public bool[]? Visible { get; set; }
+    public float[]? MaterialTimes { get; set; }
+    /// <summary>키마다 서브메시별 재질 번호</summary>
+    public int[][]? Materials { get; set; }
 }
 
 /// <summary>카메라 위치 · 바라보는 점 (Unity 좌표, m)</summary>
@@ -76,7 +111,7 @@ public sealed class DtLabel
     public string? Group { get; set; }
 }
 
-/// <summary>공정 스텝 (설명만, 움직임은 아직 없음)</summary>
+/// <summary>공정 스텝 설명 (움직임은 같은 번호의 Clips)</summary>
 public sealed class DtStep
 {
     public string No { get; set; } = "";

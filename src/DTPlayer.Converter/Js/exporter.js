@@ -7,7 +7,9 @@
   const G = window;
   const R = (v, k) => Math.round(v * k) / k;
 
-  function run() {
+  function run(opts) {
+    const rate = opts && opts.rate !== undefined ? +opts.rate : 15;   // 공정 표본 (초당), 0 = 애니메이션 없음
+    let collect = null;
     const out = { title: document.title, edition: G.AXCS_EDITION || null, tabs: [], nodes: [], geometries: [], materials: [], textures: [], warnings: [] };
     const geoIds = new Map(), geoKeys = new Map(), matIds = new Map(), matKeys = new Map(), texIds = new Map(), texKeys = new Map();
 
@@ -70,6 +72,7 @@
     function node(obj) {
       const id = out.nodes.length, n = { name: obj.name || "", type: obj.type };
       out.nodes.push(n);
+      if (collect) collect.push([obj, id]);
       const p = obj.position, q = obj.quaternion, s = obj.scale;
       if (p.x || p.y || p.z) n.p = [R(p.x, 1000), R(p.y, 1000), R(p.z, 1000)];
       if (q.x || q.y || q.z || q.w !== 1) n.q = [R(q.x, 1e6), R(q.y, 1e6), R(q.z, 1e6), R(q.w, 1e6)];
@@ -110,6 +113,45 @@
         dur: (() => { try { return api.stepDur(s); } catch (e) { return 0; } })() }));
     }
 
+
+    // ── 공정 애니메이션: 페이지 재생과 같은 순서로 setState(공정, 진행률) 을 표본 → 바뀐 노드만 기록 (C# 이 키프레임으로 줄임)
+    //   값: [노드, px, py, pz, qx, qy, qz, qw, sx, sy, sz, 보임 0/1, [재질…]] (three 좌표, 노드 내보낼 때와 같은 반올림)
+    function snap(obj) {
+      const p = obj.position, q = obj.quaternion, s = obj.scale;
+      const v = [R(p.x, 1000), R(p.y, 1000), R(p.z, 1000), R(q.x, 1e6), R(q.y, 1e6), R(q.z, 1e6), R(q.w, 1e6), R(s.x, 1e5), R(s.y, 1e5), R(s.z, 1e5), obj.visible ? 1 : 0];
+      if (obj.isMesh || obj.isLine || obj.isPoints) v.push((Array.isArray(obj.material) ? obj.material : [obj.material]).map(material));
+      else v.push(null);
+      return v;
+    }
+    function same(a, b) {
+      for (let i = 0; i < 11; i++) if (a[i] !== b[i]) return false;
+      const x = a[11], y = b[11];
+      if (x === y) return true;
+      if (!x || !y || x.length !== y.length) return false;
+      for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return false;
+      return true;
+    }
+    function animate(api, objs, rate) {
+      if (!api || !api.SPEC || !api.SPEC.steps || !api.SPEC.steps.length) return null;
+      const cur = new Map(); objs.forEach(([o, id]) => cur.set(id, snap(o)));   // 내보낸 첫 상태 = setState(0, 0)
+      const clips = []; let samples = 0, missing = 0;
+      api.SPEC.steps.forEach((S, i) => {
+        let dur = 0; try { dur = +api.stepDur(S) || 0; } catch (e) { }
+        if (!(dur > 0)) dur = 10;
+        const n = Math.max(2, Math.ceil(dur * rate)), frames = [];
+        for (let s = 0; s <= n; s++) {
+          const u = s / n;
+          try { api.setState(i, u); } catch (e) { out.warnings.push(`공정 ${i} setState(${u.toFixed(3)}): ${e.message}`); break; }
+          const ch = [];
+          objs.forEach(([o, id]) => { const v = snap(o), old = cur.get(id); if (!same(v, old)) { cur.set(id, v); ch.push([id].concat(v)); } });
+          frames.push({ t: R(u * dur, 1000), c: ch }); samples++;
+        }
+        clips.push({ dur, frames });
+      });
+      try { api.setState(0, 0); } catch (e) { }
+      return { rate, samples, clips };
+    }
+
     const DT = G.__DT__;
     if (DT && DT.TABS) {
       DT.TABS.forEach(T => {
@@ -119,8 +161,12 @@
         } catch (e) { out.warnings.push(T.key + " setState: " + e.message); }
         T.scene.updateMatrixWorld(true);
         const views = {}; Object.keys(T.views || {}).forEach(k => { const v = T.views[k]; if (v && v[0] && v[1]) views[k] = [v[0].map(Number), v[1].map(Number)]; });
-        out.tabs.push({ key: T.key, name: T.name, isSub: !!T.isSub, background: T.scene.background && T.scene.background.isColor ? "#" + T.scene.background.getHexString() : null,
-          views, labels: labels(T.labels), steps: steps(T.api), root: node(T.scene) });
+        collect = [];
+        const tab = { key: T.key, name: T.name, isSub: !!T.isSub, background: T.scene.background && T.scene.background.isColor ? "#" + T.scene.background.getHexString() : null,
+          views, labels: labels(T.labels), steps: steps(T.api), root: node(T.scene) };
+        const objs = collect; collect = null;
+        if (rate > 0) { try { tab.anim = animate(T.api, objs, rate); } catch (e) { out.warnings.push(T.key + " 애니메이션: " + e.message); } }
+        out.tabs.push(tab);
       });
     } else {
       out.warnings.push("페이지 탭 정보(__DT__) 없음 — 만들어진 씬 전부를 내보냄");
@@ -130,7 +176,7 @@
     return JSON.stringify(out);
   }
 
-  G.__dtExport = function () {
-    try { return run(); } catch (e) { return JSON.stringify({ error: String(e && e.stack || e) }); }
+  G.__dtExport = function (opts) {
+    try { return run(opts); } catch (e) { return JSON.stringify({ error: String(e && e.stack || e) }); }
   };
 })();

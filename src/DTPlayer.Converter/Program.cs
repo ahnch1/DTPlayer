@@ -39,7 +39,8 @@ static async Task<int> Convert(string[] a)
 {
     string input = a[0], output = "", browser = "";
     string? rawPath = null, harnessPath = null;
-    var timeout = TimeSpan.FromSeconds(120);
+    var timeout = TimeSpan.FromSeconds(300);
+    var rate = 15.0;
     for (var i = 1; i < a.Length; i++)
     {
         string Next() => i + 1 < a.Length ? a[++i] : throw new ArgumentException($"{a[i]} 뒤에 값이 없음");
@@ -49,6 +50,7 @@ static async Task<int> Convert(string[] a)
             case "--browser": browser = Next(); break;
             case "--timeout": timeout = TimeSpan.FromSeconds(double.Parse(Next())); break;
             case "--raw": rawPath = Next(); break;
+            case "--rate": rate = double.Parse(Next(), System.Globalization.CultureInfo.InvariantCulture); break;
             case "--harness": harnessPath = Next(); break;
             default: throw new ArgumentException($"모르는 옵션: {a[i]}");
         }
@@ -73,7 +75,7 @@ static async Task<int> Convert(string[] a)
         await b.NavigateAsync(new Uri(tmpHtml).AbsoluteUri, timeout);
         await b.WaitUntilAsync("document.readyState === 'complete' && (window.__DT__ || (window.__DT_SCENES__ && window.__DT_SCENES__.length))", timeout);
         await b.EvaluateAsync(TwinHtml.Resource("exporter.js"), timeout);
-        json = (await b.EvaluateAsync("window.__dtExport()", timeout))?.ToString() ?? throw new InvalidOperationException("내보내기 결과 없음");
+        json = (await b.EvaluateAsync($"window.__dtExport({{ rate: {rate.ToString(System.Globalization.CultureInfo.InvariantCulture)} }})", timeout))?.ToString() ?? throw new InvalidOperationException("내보내기 결과 없음");
         Console.WriteLine($"내보내기: {json.Length:N0} 자 ({sw.Elapsed.TotalSeconds:F1}초)");
     }
     finally
@@ -118,7 +120,7 @@ static void Report(DtScene scene, string path)
     Console.WriteLine($"  {scene.Title}{(scene.Edition.Length > 0 ? " · " + scene.Edition : "")}");
     Console.WriteLine($"  {SceneStats.Of(scene)}");
     foreach (var t in scene.Tabs)
-        Console.WriteLine($"  [{t.Key}] {t.Name}: 노드 {SceneStats.CountReachable(scene, t.Root):N0} · 시점 {t.Views.Count} · 라벨 {t.Labels.Count} · 공정 {t.Steps.Count}");
+        Console.WriteLine($"  [{t.Key}] {t.Name}: 노드 {SceneStats.CountReachable(scene, t.Root):N0} · 시점 {t.Views.Count} · 라벨 {t.Labels.Count} · 공정 {t.Steps.Count} · 움직이는 노드 {t.Clips.FirstOrDefault()?.Tracks.Count ?? 0} · 키 {t.Clips.Sum(c => c.Tracks.Sum(k => (k.PositionTimes?.Length ?? 0) + (k.RotationTimes?.Length ?? 0) + (k.ScaleTimes?.Length ?? 0) + (k.VisibleTimes?.Length ?? 0) + (k.MaterialTimes?.Length ?? 0))):N0} · 재생 {t.Clips.Sum(c => c.Duration) / 60f:F1}분");
     foreach (var w in scene.Warnings) Console.WriteLine($"  경고: {w}");
 }
 

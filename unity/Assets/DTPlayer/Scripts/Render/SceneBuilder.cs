@@ -17,6 +17,7 @@ namespace DTPlayer.App.Render
         readonly MaterialFactory materials;
         readonly Transform parent;
         readonly GameObject?[] roots;
+        readonly Dictionary<int, GameObject>?[] nodeObjects;
 
         public SceneBuilder(DtScene scene, Transform parent)
         {
@@ -25,12 +26,19 @@ namespace DTPlayer.App.Render
             meshes = new MeshFactory(scene);
             materials = new MaterialFactory(scene);
             roots = new GameObject?[scene.Tabs.Count];
+            nodeObjects = new Dictionary<int, GameObject>?[scene.Tabs.Count];
         }
 
         public DtScene Scene => scene;
         public MeshFactory Meshes => meshes;
         public int ActiveTab { get; private set; } = -1;
         public GameObject? ActiveRoot => ActiveTab >= 0 ? roots[ActiveTab] : null;
+
+        /// <summary>지금 탭에서 원본 노드 번호의 오브젝트 (공정 재생용, 광원 등 안 만든 노드는 null)</summary>
+        public GameObject? NodeObject(int index) =>
+            ActiveTab >= 0 && nodeObjects[ActiveTab] is { } map && map.TryGetValue(index, out var go) ? go : null;
+
+        public Material MaterialAt(int index) => materials.Get(index);
 
         /// <summary>탭 켜기 (처음이면 만듦), 다른 탭은 끔</summary>
         public GameObject Show(int tab)
@@ -47,6 +55,7 @@ namespace DTPlayer.App.Render
             var t = scene.Tabs[tab];
             var started = Time.realtimeSinceStartup;
             var root = new GameObject($"Tab {t.Key} · {t.Name}");
+            var map = nodeObjects[tab] = new Dictionary<int, GameObject>();
             root.transform.SetParent(parent, false);
             var count = 0;
             var stack = new Stack<(int Node, Transform Parent)>();
@@ -57,6 +66,7 @@ namespace DTPlayer.App.Render
                 var n = scene.Nodes[index];
                 if (n.Kind == DtNodeKind.Light) continue;
                 var go = Create(index, n, p);
+                map[index] = go;
                 count++;
                 if (n.Children != null)
                     for (var k = n.Children.Length - 1; k >= 0; k--) stack.Push((n.Children[k], go.transform));

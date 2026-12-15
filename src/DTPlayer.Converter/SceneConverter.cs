@@ -101,6 +101,15 @@ public sealed class SceneConverter
         return d;
     }
 
+    /// <summary>공정 중 바뀐 재질 배열 → 서브메시별 재질 (정점 색으로 나눈 노드는 재질 채널 없음)</summary>
+    int[]? AnimatedMaterials(int node, int[] mats)
+    {
+        var n = raw.Nodes[node];
+        if (n.Geo < 0 || n.Geo >= raw.Geometries.Count || mats.Length == 0) return null;
+        if (mats[0] >= 0 && mats[0] < raw.Materials.Count && raw.Materials[mats[0]].VertexColors) return null;
+        return SubmeshMaterials(raw.Geometries[n.Geo], mats);
+    }
+
     /// <summary>서브메시(그룹)별 재질 번호: 그룹의 materialIndex 로 노드 재질 배열에서 고름</summary>
     static int[] SubmeshMaterials(RawGeometry g, int[] mats)
     {
@@ -240,6 +249,7 @@ public sealed class SceneConverter
                 Text = l.T, Code = l.T2, Style = l.C, Kind = l.K, Essential = l.Ess, Group = l.Grp,
             });
         }
+        if (t.Anim != null) tab.Clips = AnimationBuilder.Build(t.Anim, raw.Nodes, AnimatedMaterials);
         foreach (var s in t.Steps)
             tab.Steps.Add(new DtStep { No = s.No, Name = s.Name, What = s.What, Where = s.Where, Duration = (float)s.Dur });
         return tab;
